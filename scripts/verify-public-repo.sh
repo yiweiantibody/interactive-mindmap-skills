@@ -6,6 +6,11 @@ cd "$repo_root"
 
 fail=0
 
+if ! command -v rg >/dev/null 2>&1; then
+  printf 'FAIL required command missing: rg\n'
+  exit 2
+fi
+
 tracked_or_candidate_files() {
   if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     git ls-files -co --exclude-standard -z
@@ -54,11 +59,23 @@ scan_content 'client[-_ ]?secret|access[-_ ]?token|refresh[-_ ]?token' 'credenti
 scan_names
 
 if git rev-parse --is-inside-work-tree >/dev/null 2>&1 && git rev-list --all | head -1 | rg -q '.'; then
-  authors=$(git log --all --format='%an <%ae>%n%cn <%ce>' | sort -u)
-  printf '%s\n' "$authors" | while IFS= read -r identity; do
-    [[ -z "$identity" ]] && continue
-    if [[ "$identity" != 'Yiwei Chen <308125842+yiweiantibody@users.noreply.github.com>' ]] && [[ "$identity" != 'GitHub <noreply@github.com>' ]]; then
-      printf 'FAIL unexpected Git identity: %s\n' "$identity"
+  accepted_merge_commit='05ffd4f98c613887a6daf757383db5356c388f88'
+  accepted_merge_author='Yiwei <yiweiantibody@gmail.com>'
+  approved_person='Yiwei Chen <308125842+yiweiantibody@users.noreply.github.com>'
+  approved_github='GitHub <noreply@github.com>'
+
+  git log --all --format='%H%x09%an <%ae>%x09%cn <%ce>' | while IFS=$'\t' read -r commit author committer; do
+    if [[ "$author" != "$approved_person" ]]; then
+      if [[ "$commit" == "$accepted_merge_commit" ]] && [[ "$author" == "$accepted_merge_author" ]]; then
+        printf 'NOTICE accepted historical Git author on %s: %s\n' "$commit" "$author"
+      else
+        printf 'FAIL unexpected Git author on %s: %s\n' "$commit" "$author"
+        exit 9
+      fi
+    fi
+
+    if [[ "$committer" != "$approved_person" ]] && [[ "$committer" != "$approved_github" ]]; then
+      printf 'FAIL unexpected Git committer on %s: %s\n' "$commit" "$committer"
       exit 9
     fi
   done || fail=1

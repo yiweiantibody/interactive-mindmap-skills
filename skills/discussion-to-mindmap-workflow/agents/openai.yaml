@@ -1,0 +1,4 @@
+interface:
+  display_name: "Discussion to Mindmap"
+  short_description: "Clarify ideas and turn them into a live mindmap"
+  default_prompt: "Use $discussion-to-mindmap-workflow to clarify my ideas one decision at a time and build an interactive mindmap."

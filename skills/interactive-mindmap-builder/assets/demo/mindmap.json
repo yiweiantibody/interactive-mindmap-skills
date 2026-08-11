@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "meta": {
+    "title": "Community workshop pilot",
+    "subtitle": "Validate demand and delivery before expanding the program.",
+    "eyebrow": "FICTIONAL DEMO · PILOT MAP",
+    "storageKey": "community-workshop-pilot-v1",
+    "language": "en"
+  },
+  "theme": {
+    "paper": "#F1EDD8",
+    "ink": "#191713",
+    "red": "#93181E",
+    "blue": "#3E6280"
+  },
+  "nodes": [
+    {
+      "id": "root",
+      "label": "Should we launch the pilot?",
+      "tone": "ink",
+      "initiallyVisible": true,
+      "position": { "desktop": { "x": 50, "y": 9 }, "mobile": { "x": 50, "y": 4 } },
+      "detail": { "title": "Pilot decision", "body": "Use a small paid test to validate both demand and delivery." }
+    },
+    {
+      "id": "demand",
+      "label": "Demand",
+      "note": "Will people commit?",
+      "tone": "red",
+      "position": { "desktop": { "x": 27, "y": 24 }, "mobile": { "x": 25, "y": 12 } },
+      "detail": { "title": "Demand evidence", "body": "A reservation or payment is stronger evidence than general interest." }
+    },
+    {
+      "id": "delivery",
+      "label": "Delivery",
+      "note": "Can the team run it?",
+      "tone": "blue",
+      "position": { "desktop": { "x": 73, "y": 24 }, "mobile": { "x": 75, "y": 12 } },
+      "detail": { "title": "Delivery evidence", "body": "The pilot must fit the available room, materials, time, and facilitator capacity." }
+    },
+    {
+      "id": "interviews",
+      "label": "Five interviews",
+      "tone": "ink",
+      "position": { "desktop": { "x": 12, "y": 42 }, "mobile": { "x": 25, "y": 21 } }
+    },
+    {
+      "id": "paid-pilot",
+      "label": "Paid pilot",
+      "note": "Current recommendation",
+      "tone": "red",
+      "position": { "desktop": { "x": 32, "y": 44 }, "mobile": { "x": 75, "y": 21 } },
+      "detail": { "title": "Paid pilot", "body": "Offer one small session with a clear promise, capacity, and price." }
+    },
+    {
+      "id": "free-session",
+      "label": "Free test session",
+      "note": "Fallback if payment signal is unclear",
+      "tone": "conditional",
+      "position": { "desktop": { "x": 22, "y": 63 }, "mobile": { "x": 25, "y": 31 } }
+    },
+    {
+      "id": "room",
+      "label": "Room and materials",
+      "tone": "ink",
+      "position": { "desktop": { "x": 64, "y": 43 }, "mobile": { "x": 75, "y": 31 } }
+    },
+    {
+      "id": "facilitator",
+      "label": "Facilitator capacity",
+      "tone": "ink",
+      "position": { "desktop": { "x": 84, "y": 43 }, "mobile": { "x": 25, "y": 41 } }
+    },
+    {
+      "id": "evidence",
+      "label": "Review the evidence",
+      "tone": "ink",
+      "position": { "desktop": { "x": 50, "y": 68 }, "mobile": { "x": 75, "y": 41 } },
+      "detail": { "title": "Decision gate", "body": "Continue only when the pilot produces measurable demand and a repeatable delivery method." }
+    },
+    {
+      "id": "repeat",
+      "label": "Repeat or stop",
+      "tone": "blue",
+      "position": { "desktop": { "x": 50, "y": 86 }, "mobile": { "x": 50, "y": 52 } }
+    }
+  ],
+  "edges": [
+    { "source": "root", "target": "demand", "tone": "red", "conditional": false },
+    { "source": "root", "target": "delivery", "tone": "blue", "conditional": false },
+    { "source": "demand", "target": "interviews", "tone": "ink", "conditional": false },
+    { "source": "demand", "target": "paid-pilot", "tone": "red", "conditional": false },
+    { "source": "paid-pilot", "target": "free-session", "tone": "ink", "conditional": true },
+    { "source": "delivery", "target": "room", "tone": "ink", "conditional": false },
+    { "source": "delivery", "target": "facilitator", "tone": "ink", "conditional": false },
+    { "source": "interviews", "target": "evidence", "tone": "ink", "conditional": false },
+    { "source": "paid-pilot", "target": "evidence", "tone": "red", "conditional": false },
+    { "source": "room", "target": "evidence", "tone": "ink", "conditional": false },
+    { "source": "facilitator", "target": "evidence", "tone": "ink", "conditional": false },
+    { "source": "evidence", "target": "repeat", "tone": "blue", "conditional": false }
+  ],
+  "modules": {
+    "details": { "enabled": true },
+    "loop": {
+      "enabled": true,
+      "title": "Pilot validation loop",
+      "triggerNodeIds": ["paid-pilot"],
+      "stages": [
+        { "code": "P1", "title": "Define", "body": "Choose one audience and one measurable promise." },
+        { "code": "P2", "title": "Invite", "body": "Offer a concrete date, capacity, and price." },
+        { "code": "P3", "title": "Run", "body": "Deliver the smallest session that tests the promise." },
+        { "code": "P4", "title": "Measure", "body": "Record attendance, completion, feedback, and cost." },
+        { "code": "P5", "title": "Decide", "body": "Repeat, revise, or stop using the observed evidence." }
+      ]
+    },
+    "checklist": {
+      "enabled": true,
+      "items": [
+        { "id": "pilot-owner", "question": "Who owns the pilot invitation?", "options": ["Unassigned", "Program lead", "Facilitator"] },
+        { "id": "pilot-budget", "question": "What is the maximum pilot budget?", "options": ["Unconfirmed", "Use existing materials", "Approve a small test budget"] }
+      ]
+    },
+    "exportMarkdown": true,
+    "print": true
+  }
+}

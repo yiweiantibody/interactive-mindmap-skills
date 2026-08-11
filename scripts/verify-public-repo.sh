@@ -62,6 +62,7 @@ if git rev-parse --is-inside-work-tree >/dev/null 2>&1 && git rev-list --all | h
   accepted_merge_commit='05ffd4f98c613887a6daf757383db5356c388f88'
   accepted_merge_author='Yiwei <yiweiantibody@gmail.com>'
   approved_person='Yiwei Chen <308125842+yiweiantibody@users.noreply.github.com>'
+  approved_rebase_committer='Yiwei <308125842+yiweiantibody@users.noreply.github.com>'
   approved_github='GitHub <noreply@github.com>'
 
   git log --all --format='%H%x09%an <%ae>%x09%cn <%ce>' | while IFS=$'\t' read -r commit author committer; do
@@ -74,7 +75,7 @@ if git rev-parse --is-inside-work-tree >/dev/null 2>&1 && git rev-list --all | h
       fi
     fi
 
-    if [[ "$committer" != "$approved_person" ]] && [[ "$committer" != "$approved_github" ]]; then
+    if [[ "$committer" != "$approved_person" ]] && [[ "$committer" != "$approved_rebase_committer" ]] && [[ "$committer" != "$approved_github" ]]; then
       printf 'FAIL unexpected Git committer on %s: %s\n' "$commit" "$committer"
       exit 9
     fi

@@ -1,0 +1,1289 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Interactive expandable mindmap">
+  <title>Community workshop pilot</title>
+  <link rel="icon" href="data:,">
+  <style>
+:root {
+  color-scheme: light;
+  --paper: #F1EDD8;
+  --ink: #191713;
+  --red: #93181E;
+  --blue: #3E6280;
+  --muted: rgba(25, 23, 19, .66);
+  --hairline: rgba(25, 23, 19, .28);
+  --panel: rgba(25, 23, 19, .025);
+  --shadow: 0 12px 30px rgba(25, 23, 19, .08);
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { max-width: 100%; overflow-x: hidden; background: var(--paper); }
+body {
+  margin: 0;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: hidden;
+  color: var(--ink);
+  background: var(--paper);
+  font: 14px/1.6 "PingFang SC", "Hiragino Sans GB", -apple-system, BlinkMacSystemFont, system-ui, "Helvetica Neue", "Microsoft YaHei", sans-serif;
+}
+button, input, select, textarea { font: inherit; }
+button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
+button { color: inherit; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 3px;
+}
+
+.page-header {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 2rem;
+  padding: 2rem clamp(1rem, 3vw, 3rem) 1.35rem;
+  border-bottom: 1px solid var(--hairline);
+}
+.page-header h1 { margin: .12rem 0; font-size: clamp(1.7rem, 2.8vw, 2.65rem); line-height: 1.16; letter-spacing: -.035em; }
+.page-header p { margin: 0; color: var(--muted); }
+.eyebrow, .empty-kicker, .section-heading span, .checklist-head span {
+  color: var(--red);
+  font-family: "SF Mono", ui-monospace, Menlo, Monaco, Consolas, monospace;
+  font-size: .7rem;
+  font-weight: 700;
+  letter-spacing: .13em;
+  text-transform: uppercase;
+}
+.toolbar { display: flex; flex-wrap: wrap; justify-content: end; gap: .55rem; }
+.toolbar button {
+  min-height: 42px;
+  padding: .55rem .95rem;
+  border: 1px solid var(--ink);
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+}
+.toolbar button:hover { border-color: var(--blue); color: var(--blue); }
+.toolbar .danger-button:hover { border-color: var(--red); color: var(--red); }
+
+.workspace { display: grid; grid-template-columns: minmax(0, 1.18fr) minmax(340px, .82fr); min-height: calc(100vh - 130px); }
+.workspace.map-only { grid-template-columns: minmax(0, 1fr); }
+.map-panel, .inspector { min-width: 0; padding: 1.35rem clamp(.85rem, 2.2vw, 2rem) 2rem; }
+.inspector { border-left: 1px solid var(--hairline); }
+.section-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin-bottom: .8rem; }
+.section-heading h2 { display: inline; margin: 0 0 0 .55rem; font-size: .98rem; text-transform: uppercase; letter-spacing: .05em; }
+
+.map-stage {
+  position: relative;
+  width: 100%;
+  height: min(730px, 72vh);
+  min-height: 590px;
+  overflow: hidden;
+  border: 1px solid var(--hairline);
+  background-image:
+    linear-gradient(rgba(25, 23, 19, .035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(25, 23, 19, .035) 1px, transparent 1px);
+  background-size: 40px 40px;
+  touch-action: none;
+}
+.edge-layer { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.edge {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.2;
+  vector-effect: non-scaling-stroke;
+  opacity: .48;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+}
+.edge.red { stroke: var(--red); opacity: .66; }
+.edge.blue { stroke: var(--blue); opacity: .66; }
+.edge.conditional { stroke-dasharray: .035 .025; }
+.edge.is-growing { animation: grow-line 260ms ease-out both; }
+
+.map-node {
+  --node-tone: var(--ink);
+  position: absolute;
+  z-index: 2;
+  display: inline-flex;
+  max-width: min(230px, 30%);
+  min-height: 42px;
+  align-items: center;
+  justify-content: center;
+  gap: .35rem;
+  padding: .55rem .8rem;
+  border: 1.4px solid var(--node-tone);
+  border-radius: 999px;
+  color: var(--ink);
+  background: var(--paper);
+  box-shadow: 0 0 0 4px var(--paper);
+  text-align: center;
+  text-decoration: none;
+  line-height: 1.25;
+  cursor: grab;
+  user-select: none;
+  transform: translate(-50%, -50%);
+  transition: color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+.map-node:hover { color: var(--node-tone); box-shadow: 0 0 0 4px var(--paper), var(--shadow); }
+.map-node.tone-red { --node-tone: var(--red); border-width: 2px; }
+.map-node.tone-blue { --node-tone: var(--blue); border-width: 2px; }
+.map-node.tone-conditional { border-style: dashed; }
+.map-node.root-node { min-width: 170px; min-height: 58px; padding: .78rem 1.1rem; font-size: 1.02rem; font-weight: 700; }
+.map-node.is-dragging { z-index: 5; cursor: grabbing; box-shadow: 0 0 0 4px var(--paper), 0 16px 32px rgba(25, 23, 19, .18); }
+.map-node.is-selected { box-shadow: 0 0 0 4px var(--paper), 0 0 0 6px var(--node-tone); }
+.map-node.is-revealing { animation: reveal-node 260ms ease-out both; }
+.node-copy { display: flex; min-width: 0; flex-direction: column; gap: .12rem; }
+.node-copy small { color: var(--muted); font-size: .72rem; line-height: 1.22; }
+.expand-cue { width: 9px; height: 9px; flex: 0 0 9px; font: 700 9px/9px "SF Mono", monospace; transition: transform 160ms ease; }
+.map-node[aria-expanded="true"] .expand-cue { transform: rotate(90deg); }
+
+.legend { display: flex; flex-wrap: wrap; gap: .55rem 1rem; margin-top: .8rem; color: var(--muted); font-size: .75rem; }
+.legend span { display: inline-flex; align-items: center; gap: .35rem; }
+.legend-ring { width: 14px; height: 14px; border: 1.5px solid var(--ink); border-radius: 50%; }
+.legend-ring.red { border-color: var(--red); }
+.legend-ring.blue { border-color: var(--blue); }
+.legend-ring.conditional { border-style: dashed; }
+
+.empty-detail, .detail-panel, .loop-panel, .checklist-panel { border: 1px solid var(--hairline); padding: 1rem; }
+.empty-detail { min-height: 210px; display: grid; place-content: center; text-align: center; }
+.empty-detail h3, .detail-panel h3, .loop-panel h3, .checklist-panel h3 { margin: .2rem 0 .5rem; }
+.empty-detail p, .detail-panel p { margin: 0; color: var(--muted); }
+.detail-panel + .loop-panel, .loop-panel + .checklist-panel, .detail-panel + .checklist-panel { margin-top: 1rem; }
+
+.loop-ring { position: relative; width: min(100%, 440px); aspect-ratio: 1; margin: .6rem auto 0; }
+.ring-arrows { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ring-arrows circle, .ring-arrows path { fill: none; stroke: var(--red); stroke-width: 1.4; stroke-dasharray: 5 5; opacity: .56; }
+.ring-arrows .return-arrow { stroke-dasharray: none; opacity: .34; }
+.loop-stage-button {
+  --angle: 0deg;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 58px;
+  height: 58px;
+  border: 1.5px solid var(--red);
+  border-radius: 50%;
+  background: var(--paper);
+  cursor: pointer;
+  transform: translate(-50%, -50%) rotate(var(--angle)) translateY(-154px) rotate(calc(-1 * var(--angle)));
+}
+.loop-stage-button[aria-pressed="true"] { color: var(--paper); background: var(--red); }
+.loop-stage-detail {
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 47%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+}
+.loop-stage-detail strong { display: block; margin-bottom: .25rem; }
+.loop-stage-detail p { margin: 0; color: var(--muted); font-size: .82rem; }
+
+.checklist-card { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; margin-top: .75rem; padding: .9rem; border-top: 1px solid var(--hairline); }
+.checklist-head { grid-column: 1 / -1; }
+.checklist-head h4 { margin: .15rem 0; font-size: .94rem; }
+.checklist-card label { display: grid; gap: .2rem; color: var(--muted); font-size: .72rem; }
+.checklist-card input, .checklist-card select, .checklist-card textarea {
+  width: 100%; min-width: 0; padding: .48rem .55rem; border: 1px solid var(--hairline); border-radius: 0; color: var(--ink); background: transparent;
+}
+.checklist-card .full { grid-column: 1 / -1; }
+.completion { display: flex !important; grid-template-columns: auto 1fr !important; align-items: center; }
+.completion input { width: auto; }
+
+.print-summary { display: none; }
+.noscript-message { margin: 2rem; padding: 1rem; border: 1px solid var(--red); }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
+@keyframes grow-line { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes reveal-node { from { opacity: 0; transform: translate(-50%, -50%) scale(.92); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
+
+@media (max-width: 900px) {
+  .workspace { grid-template-columns: 1fr; }
+  .inspector { border-left: 0; border-top: 1px solid var(--hairline); }
+  .map-stage { height: 920px; max-height: none; }
+  .map-node { max-width: 43%; }
+}
+
+@media (max-width: 520px) {
+  .page-header { align-items: stretch; flex-direction: column; gap: 1rem; padding-top: 1.25rem; }
+  .toolbar { justify-content: start; }
+  .toolbar button { min-height: 40px; padding: .45rem .7rem; }
+  .map-panel, .inspector { padding-inline: .65rem; }
+  .map-stage { height: 1040px; min-height: 1040px; background-size: 28px 28px; }
+  .map-node { max-width: 46%; min-height: 39px; padding: .45rem .58rem; font-size: .78rem; }
+  .map-node.root-node { min-width: 150px; font-size: .9rem; }
+  .checklist-card { grid-template-columns: 1fr; }
+  .checklist-card > * { grid-column: 1 !important; }
+  .loop-stage-button { transform: translate(-50%, -50%) rotate(var(--angle)) translateY(-128px) rotate(calc(-1 * var(--angle))); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+
+@media print {
+  @page { size: landscape; margin: 10mm; }
+  body { font-size: 10pt; }
+  .page-header { padding: 0 0 8mm; }
+  .toolbar, .empty-detail, .legend { display: none !important; }
+  .workspace { display: grid; grid-template-columns: 1.15fr .85fr; min-height: 0; }
+  .map-panel, .inspector { padding: 5mm; }
+  .map-stage { height: 145mm; min-height: 0; break-inside: avoid; }
+  .map-node { box-shadow: 0 0 0 2px var(--paper); }
+  .print-summary { display: block; break-before: page; }
+}
+
+</style>
+</head>
+<body>
+  <header class="page-header">
+    <div>
+      <p id="eyebrow" class="eyebrow">INTERACTIVE MINDMAP</p>
+      <h1 id="page-title">Community workshop pilot</h1>
+      <p id="page-subtitle"></p>
+    </div>
+    <div class="toolbar" aria-label="Mindmap tools">
+      <button id="export-button" type="button" hidden>Export Markdown</button>
+      <button id="print-button" type="button" hidden>Print / PDF</button>
+      <button id="reset-button" class="danger-button" type="button">Reset view</button>
+    </div>
+  </header>
+
+  <main id="workspace" class="workspace">
+    <section class="map-panel" aria-labelledby="map-title">
+      <div class="section-heading"><span>01</span><h2 id="map-title">Map</h2></div>
+      <div id="map-stage" class="map-stage" aria-label="Expandable and draggable mindmap">
+        <svg id="edge-layer" class="edge-layer" aria-hidden="true"></svg>
+        <div id="node-layer"></div>
+      </div>
+      <div id="legend" class="legend" aria-label="Map legend"></div>
+    </section>
+
+    <section id="inspector" class="inspector" aria-labelledby="inspector-title" hidden>
+      <div class="section-heading"><span>02</span><h2 id="inspector-title">Details</h2></div>
+      <div id="empty-detail" class="empty-detail">
+        <p class="empty-kicker">SELECT A NODE</p>
+        <h3>Choose a branch</h3>
+        <p>Details, loops, and decision items appear here when enabled.</p>
+      </div>
+      <article id="detail-panel" class="detail-panel" tabindex="-1" hidden>
+        <p id="detail-kicker" class="eyebrow">NODE DETAIL</p>
+        <h3 id="detail-title"></h3>
+        <p id="detail-body"></p>
+      </article>
+      <section id="loop-panel" class="loop-panel" hidden>
+        <h3 id="loop-title"></h3>
+        <div id="loop-ring" class="loop-ring" aria-label="Process loop">
+          <svg class="ring-arrows" viewBox="0 0 400 400" aria-hidden="true">
+            <circle cx="200" cy="200" r="154"></circle>
+            <path class="return-arrow" d="M171 69 C111 110 112 198 167 234 C222 270 291 226 285 165 C282 133 262 108 237 92"></path>
+          </svg>
+          <div id="loop-stage-buttons"></div>
+          <article id="loop-stage-detail" class="loop-stage-detail" tabindex="-1"></article>
+        </div>
+      </section>
+      <section id="checklist-panel" class="checklist-panel" hidden>
+        <h3>Decision checklist</h3>
+        <div id="checklist-items"></div>
+      </section>
+    </section>
+  </main>
+
+  <section id="print-summary" class="print-summary" aria-label="Printable map summary"></section>
+  <p id="live-status" class="sr-only" aria-live="polite"></p>
+  <noscript><section class="noscript-message"><h2>JavaScript is required</h2><p>This interactive map needs JavaScript to reveal and move its nodes.</p></section></noscript>
+  <script id="mindmap-data" type="application/json">{
+  "version": 1,
+  "meta": {
+    "title": "Community workshop pilot",
+    "subtitle": "Validate demand and delivery before expanding the program.",
+    "eyebrow": "FICTIONAL DEMO · PILOT MAP",
+    "storageKey": "community-workshop-pilot-v1",
+    "language": "en"
+  },
+  "theme": {
+    "paper": "#F1EDD8",
+    "ink": "#191713",
+    "red": "#93181E",
+    "blue": "#3E6280"
+  },
+  "nodes": [
+    {
+      "id": "root",
+      "label": "Should we launch the pilot?",
+      "tone": "ink",
+      "initiallyVisible": true,
+      "position": {
+        "desktop": {
+          "x": 50,
+          "y": 9
+        },
+        "mobile": {
+          "x": 50,
+          "y": 4
+        }
+      },
+      "detail": {
+        "title": "Pilot decision",
+        "body": "Use a small paid test to validate both demand and delivery."
+      }
+    },
+    {
+      "id": "demand",
+      "label": "Demand",
+      "note": "Will people commit?",
+      "tone": "red",
+      "position": {
+        "desktop": {
+          "x": 27,
+          "y": 24
+        },
+        "mobile": {
+          "x": 25,
+          "y": 12
+        }
+      },
+      "detail": {
+        "title": "Demand evidence",
+        "body": "A reservation or payment is stronger evidence than general interest."
+      }
+    },
+    {
+      "id": "delivery",
+      "label": "Delivery",
+      "note": "Can the team run it?",
+      "tone": "blue",
+      "position": {
+        "desktop": {
+          "x": 73,
+          "y": 24
+        },
+        "mobile": {
+          "x": 75,
+          "y": 12
+        }
+      },
+      "detail": {
+        "title": "Delivery evidence",
+        "body": "The pilot must fit the available room, materials, time, and facilitator capacity."
+      }
+    },
+    {
+      "id": "interviews",
+      "label": "Five interviews",
+      "tone": "ink",
+      "position": {
+        "desktop": {
+          "x": 12,
+          "y": 42
+        },
+        "mobile": {
+          "x": 25,
+          "y": 21
+        }
+      }
+    },
+    {
+      "id": "paid-pilot",
+      "label": "Paid pilot",
+      "note": "Current recommendation",
+      "tone": "red",
+      "position": {
+        "desktop": {
+          "x": 32,
+          "y": 44
+        },
+        "mobile": {
+          "x": 75,
+          "y": 21
+        }
+      },
+      "detail": {
+        "title": "Paid pilot",
+        "body": "Offer one small session with a clear promise, capacity, and price."
+      }
+    },
+    {
+      "id": "free-session",
+      "label": "Free test session",
+      "note": "Fallback if payment signal is unclear",
+      "tone": "conditional",
+      "position": {
+        "desktop": {
+          "x": 22,
+          "y": 63
+        },
+        "mobile": {
+          "x": 25,
+          "y": 31
+        }
+      }
+    },
+    {
+      "id": "room",
+      "label": "Room and materials",
+      "tone": "ink",
+      "position": {
+        "desktop": {
+          "x": 64,
+          "y": 43
+        },
+        "mobile": {
+          "x": 75,
+          "y": 31
+        }
+      }
+    },
+    {
+      "id": "facilitator",
+      "label": "Facilitator capacity",
+      "tone": "ink",
+      "position": {
+        "desktop": {
+          "x": 84,
+          "y": 43
+        },
+        "mobile": {
+          "x": 25,
+          "y": 41
+        }
+      }
+    },
+    {
+      "id": "evidence",
+      "label": "Review the evidence",
+      "tone": "ink",
+      "position": {
+        "desktop": {
+          "x": 50,
+          "y": 68
+        },
+        "mobile": {
+          "x": 75,
+          "y": 41
+        }
+      },
+      "detail": {
+        "title": "Decision gate",
+        "body": "Continue only when the pilot produces measurable demand and a repeatable delivery method."
+      }
+    },
+    {
+      "id": "repeat",
+      "label": "Repeat or stop",
+      "tone": "blue",
+      "position": {
+        "desktop": {
+          "x": 50,
+          "y": 86
+        },
+        "mobile": {
+          "x": 50,
+          "y": 52
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source": "root",
+      "target": "demand",
+      "tone": "red",
+      "conditional": false
+    },
+    {
+      "source": "root",
+      "target": "delivery",
+      "tone": "blue",
+      "conditional": false
+    },
+    {
+      "source": "demand",
+      "target": "interviews",
+      "tone": "ink",
+      "conditional": false
+    },
+    {
+      "source": "demand",
+      "target": "paid-pilot",
+      "tone": "red",
+      "conditional": false
+    },
+    {
+      "source": "paid-pilot",
+      "target": "free-session",
+      "tone": "ink",
+      "conditional": true
+    },
+    {
+      "source": "delivery",
+      "target": "room",
+      "tone": "ink",
+      "conditional": false
+    },
+    {
+      "source": "delivery",
+      "target": "facilitator",
+      "tone": "ink",
+      "conditional": false
+    },
+    {
+      "source": "interviews",
+      "target": "evidence",
+      "tone": "ink",
+      "conditional": false
+    },
+    {
+      "source": "paid-pilot",
+      "target": "evidence",
+      "tone": "red",
+      "conditional": false
+    },
+    {
+      "source": "room",
+      "target": "evidence",
+      "tone": "ink",
+      "conditional": false
+    },
+    {
+      "source": "facilitator",
+      "target": "evidence",
+      "tone": "ink",
+      "conditional": false
+    },
+    {
+      "source": "evidence",
+      "target": "repeat",
+      "tone": "blue",
+      "conditional": false
+    }
+  ],
+  "modules": {
+    "details": {
+      "enabled": true
+    },
+    "loop": {
+      "enabled": true,
+      "title": "Pilot validation loop",
+      "triggerNodeIds": [
+        "paid-pilot"
+      ],
+      "stages": [
+        {
+          "code": "P1",
+          "title": "Define",
+          "body": "Choose one audience and one measurable promise."
+        },
+        {
+          "code": "P2",
+          "title": "Invite",
+          "body": "Offer a concrete date, capacity, and price."
+        },
+        {
+          "code": "P3",
+          "title": "Run",
+          "body": "Deliver the smallest session that tests the promise."
+        },
+        {
+          "code": "P4",
+          "title": "Measure",
+          "body": "Record attendance, completion, feedback, and cost."
+        },
+        {
+          "code": "P5",
+          "title": "Decide",
+          "body": "Repeat, revise, or stop using the observed evidence."
+        }
+      ]
+    },
+    "checklist": {
+      "enabled": true,
+      "items": [
+        {
+          "id": "pilot-owner",
+          "question": "Who owns the pilot invitation?",
+          "options": [
+            "Unassigned",
+            "Program lead",
+            "Facilitator"
+          ]
+        },
+        {
+          "id": "pilot-budget",
+          "question": "What is the maximum pilot budget?",
+          "options": [
+            "Unconfirmed",
+            "Use existing materials",
+            "Approve a small test budget"
+          ]
+        }
+      ]
+    },
+    "exportMarkdown": true,
+    "print": true
+  }
+}</script>
+  <script>
+(function () {
+  'use strict';
+
+  var STORAGE_VERSION = 1;
+  var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var revealDelay = reducedMotion ? 0 : 260;
+  var rawData = document.getElementById('mindmap-data');
+  var data;
+
+  try {
+    data = JSON.parse(rawData ? rawData.textContent : '');
+    assertRuntimeData(data);
+  } catch (error) {
+    renderFatalError(error);
+    return;
+  }
+
+  var stage = document.getElementById('map-stage');
+  var nodeLayer = document.getElementById('node-layer');
+  var edgeLayer = document.getElementById('edge-layer');
+  var liveStatus = document.getElementById('live-status');
+  var nodesById = new Map(data.nodes.map(function (node) { return [node.id, node]; }));
+  var children = new Map(data.nodes.map(function (node) { return [node.id, []]; }));
+  var parents = new Map(data.nodes.map(function (node) { return [node.id, []]; }));
+  data.edges.forEach(function (edge) {
+    children.get(edge.source).push(edge.target);
+    parents.get(edge.target).push(edge.source);
+  });
+  var rootId = data.nodes.find(function (node) { return parents.get(node.id).length === 0; }).id;
+  var modules = data.modules || {};
+  var storageKey = 'interactive-mindmap::' + (data.meta.storageKey || slug(data.meta.title) || 'map');
+  var state = loadState();
+  var layoutBucket = bucketForWidth(window.innerWidth);
+  var nodeElements = new Map();
+  var suppressClick = new WeakSet();
+  var revealTimer = null;
+  var beforePrintExpanded = null;
+
+  applyDocumentMetadata();
+  renderNodes();
+  renderLegend();
+  configureModules();
+  restoreVisibility();
+  applyPositions();
+  wireDrag();
+  wireToolbar();
+  updateEdges(false);
+
+  window.addEventListener('resize', handleResize);
+  window.addEventListener('beforeprint', preparePrint);
+  window.addEventListener('afterprint', restoreAfterPrint);
+
+  function defaultState() {
+    var checklist = {};
+    checklistItems().forEach(function (item) {
+      checklist[item.id] = { owner: '', due: '', option: item.options[0], amount: '', notes: '', done: false };
+    });
+    return {
+      version: STORAGE_VERSION,
+      expanded: [],
+      selectedNode: '',
+      selectedLoopStage: 0,
+      positions: { desktop: {}, mobile: {} },
+      checklist: checklist
+    };
+  }
+
+  function loadState() {
+    var fallback = defaultState();
+    try {
+      var parsed = JSON.parse(window.localStorage.getItem(storageKey) || 'null');
+      if (!parsed || parsed.version !== STORAGE_VERSION || !Array.isArray(parsed.expanded)) return fallback;
+      return {
+        version: STORAGE_VERSION,
+        expanded: parsed.expanded.filter(function (id) { return nodesById.has(id); }),
+        selectedNode: nodesById.has(parsed.selectedNode) ? parsed.selectedNode : '',
+        selectedLoopStage: Number.isInteger(parsed.selectedLoopStage) ? parsed.selectedLoopStage : 0,
+        positions: normalizePositions(parsed.positions),
+        checklist: normalizeChecklistState(parsed.checklist, fallback.checklist)
+      };
+    } catch (error) {
+      return fallback;
+    }
+  }
+
+  function saveState(message) {
+    try {
+      window.localStorage.setItem(storageKey, JSON.stringify(state));
+    } catch (error) {
+      announce('Local storage is unavailable; this view will not persist after refresh.');
+      return;
+    }
+    if (message) announce(message);
+  }
+
+  function applyDocumentMetadata() {
+    document.documentElement.lang = data.meta.language || 'en';
+    document.title = data.meta.title;
+    document.getElementById('page-title').textContent = data.meta.title;
+    document.getElementById('page-subtitle').textContent = data.meta.subtitle || '';
+    document.getElementById('eyebrow').textContent = data.meta.eyebrow || 'INTERACTIVE MINDMAP';
+    var theme = data.theme || {};
+    ['paper', 'ink', 'red', 'blue'].forEach(function (name) {
+      if (/^#[0-9a-f]{6}$/i.test(theme[name] || '')) document.documentElement.style.setProperty('--' + name, theme[name]);
+    });
+  }
+
+  function renderNodes() {
+    data.nodes.forEach(function (node) {
+      var element = node.href ? document.createElement('a') : document.createElement('button');
+      if (node.href) {
+        element.href = node.href;
+        element.target = '_blank';
+        element.rel = 'noopener noreferrer';
+        element.draggable = false;
+      } else {
+        element.type = 'button';
+      }
+      element.className = 'map-node tone-' + (node.tone || 'ink');
+      if (node.id === rootId) element.classList.add('root-node');
+      element.dataset.node = node.id;
+      element.hidden = true;
+
+      var copy = document.createElement('span');
+      copy.className = 'node-copy';
+      var label = document.createElement('span');
+      label.textContent = node.label;
+      copy.appendChild(label);
+      if (node.note) {
+        var note = document.createElement('small');
+        note.textContent = node.note;
+        copy.appendChild(note);
+      }
+      element.appendChild(copy);
+      if (children.get(node.id).length) {
+        element.setAttribute('aria-expanded', 'false');
+        var cue = document.createElement('span');
+        cue.className = 'expand-cue';
+        cue.setAttribute('aria-hidden', 'true');
+        cue.textContent = '›';
+        element.appendChild(cue);
+      }
+
+      element.addEventListener('click', function (event) {
+        if (suppressClick.has(element)) {
+          event.preventDefault();
+          return;
+        }
+        selectNode(node.id, true);
+        if (children.get(node.id).length) {
+          event.preventDefault();
+          toggleNode(node.id);
+        }
+      });
+      nodeLayer.appendChild(element);
+      nodeElements.set(node.id, element);
+    });
+  }
+
+  function restoreVisibility() {
+    var visible = computeVisible(state.expanded);
+    nodeElements.forEach(function (element, id) {
+      element.hidden = !visible.has(id);
+      element.setAttribute('aria-expanded', String(state.expanded.includes(id)));
+    });
+    if (state.selectedNode && visible.has(state.selectedNode)) selectNode(state.selectedNode, false);
+  }
+
+  function computeVisible(expanded) {
+    var visible = new Set([rootId]);
+    data.nodes.forEach(function (node) { if (node.initiallyVisible) visible.add(node.id); });
+    var changed = true;
+    while (changed) {
+      changed = false;
+      expanded.forEach(function (parentId) {
+        if (!visible.has(parentId)) return;
+        children.get(parentId).forEach(function (childId) {
+          if (!visible.has(childId)) {
+            visible.add(childId);
+            changed = true;
+          }
+        });
+      });
+    }
+    return visible;
+  }
+
+  function toggleNode(id) {
+    window.clearTimeout(revealTimer);
+    var expanded = state.expanded.includes(id);
+    if (expanded) {
+      state.expanded = state.expanded.filter(function (item) { return item !== id && !isDescendantOf(item, id); });
+      restoreVisibility();
+      updateEdges(false);
+      saveState('Collapsed ' + nodesById.get(id).label + '.');
+      return;
+    }
+
+    state.expanded.push(id);
+    nodeElements.get(id).setAttribute('aria-expanded', 'true');
+    var targets = children.get(id).filter(function (childId) { return nodeElements.get(childId).hidden; });
+    updateEdges(true, new Set(targets));
+    revealTimer = window.setTimeout(function () {
+      targets.forEach(function (targetId) {
+        var target = nodeElements.get(targetId);
+        target.hidden = false;
+        target.classList.remove('is-revealing');
+        void target.offsetWidth;
+        target.classList.add('is-revealing');
+      });
+      updateEdges(false);
+      announce('Revealed the direct children of ' + nodesById.get(id).label + '.');
+    }, revealDelay);
+    saveState();
+  }
+
+  function isDescendantOf(candidate, ancestor) {
+    var queue = children.get(ancestor).slice();
+    var seen = new Set();
+    while (queue.length) {
+      var current = queue.shift();
+      if (current === candidate) return true;
+      if (seen.has(current)) continue;
+      seen.add(current);
+      children.get(current).forEach(function (item) { queue.push(item); });
+    }
+    return false;
+  }
+
+  function updateEdges(animate, pendingTargets) {
+    var stageRect = stage.getBoundingClientRect();
+    edgeLayer.setAttribute('viewBox', '0 0 ' + Math.max(1, stageRect.width) + ' ' + Math.max(1, stageRect.height));
+    while (edgeLayer.firstChild) edgeLayer.removeChild(edgeLayer.firstChild);
+    data.edges.forEach(function (edge) {
+      var sourceElement = nodeElements.get(edge.source);
+      var targetElement = nodeElements.get(edge.target);
+      var targetPending = pendingTargets && pendingTargets.has(edge.target);
+      if (sourceElement.hidden || (targetElement.hidden && !targetPending)) return;
+      var start = nodePoint(edge.source, stageRect, false);
+      var end = nodePoint(edge.target, stageRect, targetPending);
+      var bend = Math.max(32, Math.abs(end.x - start.x) * .45);
+      var direction = end.x >= start.x ? 1 : -1;
+      var path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', 'M ' + start.x + ' ' + start.y + ' C ' + (start.x + bend * direction) + ' ' + start.y + ', ' + (end.x - bend * direction) + ' ' + end.y + ', ' + end.x + ' ' + end.y);
+      path.setAttribute('pathLength', '1');
+      path.classList.add('edge');
+      var tone = edge.conditional ? 'conditional' : (edge.tone || nodesById.get(edge.target).tone || 'ink');
+      if (tone !== 'ink') path.classList.add(tone);
+      if (animate && targetPending) path.classList.add('is-growing');
+      edgeLayer.appendChild(path);
+    });
+  }
+
+  function nodePoint(id, stageRect, forceDataPosition) {
+    var element = nodeElements.get(id);
+    if (!forceDataPosition && !element.hidden) {
+      var rect = element.getBoundingClientRect();
+      return { x: rect.left + rect.width / 2 - stageRect.left, y: rect.top + rect.height / 2 - stageRect.top };
+    }
+    var position = savedOrBasePosition(id);
+    return { x: position.x / 100 * stageRect.width, y: position.y / 100 * stageRect.height };
+  }
+
+  function savedOrBasePosition(id) {
+    return state.positions[layoutBucket][id] || nodesById.get(id).position[layoutBucket];
+  }
+
+  function applyPositions() {
+    nodeElements.forEach(function (element, id) {
+      var point = savedOrBasePosition(id);
+      element.style.left = point.x + '%';
+      element.style.top = point.y + '%';
+    });
+  }
+
+  function wireDrag() {
+    nodeElements.forEach(function (element, id) {
+      var drag = null;
+      element.addEventListener('dragstart', function (event) { event.preventDefault(); });
+      element.addEventListener('pointerdown', function (event) {
+        if (event.pointerType === 'mouse' && event.button !== 0) return;
+        var stageRect = stage.getBoundingClientRect();
+        var nodeRect = element.getBoundingClientRect();
+        drag = {
+          pointerId: event.pointerId,
+          startX: event.clientX,
+          startY: event.clientY,
+          originX: nodeRect.left + nodeRect.width / 2 - stageRect.left,
+          originY: nodeRect.top + nodeRect.height / 2 - stageRect.top,
+          moved: false
+        };
+        element.setPointerCapture(event.pointerId);
+      });
+      element.addEventListener('pointermove', function (event) {
+        if (!drag || drag.pointerId !== event.pointerId) return;
+        if (!drag.moved && Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) > 6) {
+          drag.moved = true;
+          element.classList.add('is-dragging');
+        }
+        if (!drag.moved) return;
+        event.preventDefault();
+        var stageRect = stage.getBoundingClientRect();
+        var nodeRect = element.getBoundingClientRect();
+        var x = clamp(drag.originX + event.clientX - drag.startX, nodeRect.width / 2, stageRect.width - nodeRect.width / 2);
+        var y = clamp(drag.originY + event.clientY - drag.startY, nodeRect.height / 2, stageRect.height - nodeRect.height / 2);
+        element.style.left = x / stageRect.width * 100 + '%';
+        element.style.top = y / stageRect.height * 100 + '%';
+        updateEdges(false);
+      });
+      function finish(event) {
+        if (!drag || drag.pointerId !== event.pointerId) return;
+        if (element.hasPointerCapture(event.pointerId)) element.releasePointerCapture(event.pointerId);
+        if (drag.moved) {
+          suppressClick.add(element);
+          window.setTimeout(function () { suppressClick.delete(element); }, 0);
+          element.classList.remove('is-dragging');
+          var stageRect = stage.getBoundingClientRect();
+          var nodeRect = element.getBoundingClientRect();
+          state.positions[layoutBucket][id] = {
+            x: (nodeRect.left + nodeRect.width / 2 - stageRect.left) / stageRect.width * 100,
+            y: (nodeRect.top + nodeRect.height / 2 - stageRect.top) / stageRect.height * 100
+          };
+          saveState('Saved the new node position.');
+        }
+        drag = null;
+      }
+      element.addEventListener('pointerup', finish);
+      element.addEventListener('pointercancel', finish);
+    });
+  }
+
+  function configureModules() {
+    var hasDetails = Boolean(modules.details && modules.details.enabled);
+    var hasLoop = Boolean(modules.loop && modules.loop.enabled);
+    var hasChecklist = Boolean(modules.checklist && modules.checklist.enabled);
+    var inspector = document.getElementById('inspector');
+    var enabled = hasDetails || hasLoop || hasChecklist;
+    inspector.hidden = !enabled;
+    document.getElementById('workspace').classList.toggle('map-only', !enabled);
+    document.getElementById('export-button').hidden = !modules.exportMarkdown;
+    document.getElementById('print-button').hidden = !modules.print;
+    if (hasLoop) renderLoop();
+    if (hasChecklist) renderChecklist();
+  }
+
+  function selectNode(id, focusDetail) {
+    state.selectedNode = id;
+    nodeElements.forEach(function (element, nodeId) { element.classList.toggle('is-selected', nodeId === id); });
+    var node = nodesById.get(id);
+    var detailPanel = document.getElementById('detail-panel');
+    var hasDetail = Boolean(modules.details && modules.details.enabled && node.detail);
+    detailPanel.hidden = !hasDetail;
+    if (hasDetail) {
+      document.getElementById('detail-kicker').textContent = node.detail.kicker || 'NODE DETAIL';
+      document.getElementById('detail-title').textContent = node.detail.title || node.label;
+      document.getElementById('detail-body').textContent = node.detail.body || '';
+    }
+    var loopActive = Boolean(modules.loop && modules.loop.enabled && (modules.loop.triggerNodeIds || []).includes(id));
+    document.getElementById('loop-panel').hidden = !loopActive;
+    document.getElementById('empty-detail').hidden = hasDetail || loopActive || checklistItems().length > 0;
+    if (focusDetail && hasDetail) detailPanel.focus({ preventScroll: true });
+    saveState();
+  }
+
+  function renderLoop() {
+    var loop = modules.loop;
+    var stages = loop.stages;
+    document.getElementById('loop-title').textContent = loop.title || 'Process loop';
+    var container = document.getElementById('loop-stage-buttons');
+    stages.forEach(function (stageData, index) {
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'loop-stage-button';
+      button.style.setProperty('--angle', (index / stages.length * 360) + 'deg');
+      button.textContent = stageData.code;
+      button.setAttribute('aria-label', stageData.code + ': ' + stageData.title);
+      button.addEventListener('click', function () { showLoopStage(index, true); });
+      container.appendChild(button);
+    });
+    showLoopStage(clamp(state.selectedLoopStage, 0, stages.length - 1), false);
+  }
+
+  function showLoopStage(index, focus) {
+    var stages = modules.loop.stages;
+    state.selectedLoopStage = index;
+    Array.from(document.querySelectorAll('.loop-stage-button')).forEach(function (button, buttonIndex) {
+      button.setAttribute('aria-pressed', String(buttonIndex === index));
+    });
+    var detail = document.getElementById('loop-stage-detail');
+    while (detail.firstChild) detail.removeChild(detail.firstChild);
+    var title = document.createElement('strong');
+    title.textContent = stages[index].code + ' · ' + stages[index].title;
+    var body = document.createElement('p');
+    body.textContent = stages[index].body;
+    detail.append(title, body);
+    if (focus) detail.focus({ preventScroll: true });
+    saveState();
+  }
+
+  function renderChecklist() {
+    var panel = document.getElementById('checklist-panel');
+    panel.hidden = false;
+    var container = document.getElementById('checklist-items');
+    checklistItems().forEach(function (item, index) {
+      var form = document.createElement('form');
+      form.className = 'checklist-card';
+      form.dataset.checklist = item.id;
+      var head = document.createElement('div');
+      head.className = 'checklist-head';
+      var marker = document.createElement('span');
+      marker.textContent = 'DECISION ' + String(index + 1).padStart(2, '0');
+      var question = document.createElement('h4');
+      question.textContent = item.question;
+      head.append(marker, question);
+      form.appendChild(head);
+      addTextField(form, 'Owner', 'owner', 'text');
+      addTextField(form, 'Due date', 'due', 'date');
+      addSelectField(form, 'Selected option', 'option', item.options);
+      addTextField(form, 'Amount / budget', 'amount', 'text');
+      addTextArea(form, 'Notes', 'notes');
+      addCheckbox(form, 'Completed', 'done');
+      form.addEventListener('input', function () { saveChecklistForm(form); });
+      form.addEventListener('change', function () { saveChecklistForm(form); });
+      container.appendChild(form);
+      restoreChecklistForm(form);
+    });
+  }
+
+  function addTextField(form, labelText, name, type) {
+    var label = document.createElement('label');
+    label.appendChild(document.createTextNode(labelText));
+    var input = document.createElement('input');
+    input.type = type;
+    input.name = name;
+    label.appendChild(input);
+    form.appendChild(label);
+  }
+
+  function addSelectField(form, labelText, name, options) {
+    var label = document.createElement('label');
+    label.appendChild(document.createTextNode(labelText));
+    var select = document.createElement('select');
+    select.name = name;
+    options.forEach(function (value) {
+      var option = document.createElement('option');
+      option.textContent = value;
+      select.appendChild(option);
+    });
+    label.appendChild(select);
+    form.appendChild(label);
+  }
+
+  function addTextArea(form, labelText, name) {
+    var label = document.createElement('label');
+    label.className = 'full';
+    label.appendChild(document.createTextNode(labelText));
+    var textarea = document.createElement('textarea');
+    textarea.name = name;
+    textarea.rows = 3;
+    label.appendChild(textarea);
+    form.appendChild(label);
+  }
+
+  function addCheckbox(form, labelText, name) {
+    var label = document.createElement('label');
+    label.className = 'completion full';
+    var input = document.createElement('input');
+    input.type = 'checkbox';
+    input.name = name;
+    label.append(input, document.createTextNode(labelText));
+    form.appendChild(label);
+  }
+
+  function restoreChecklistForm(form) {
+    var values = state.checklist[form.dataset.checklist];
+    if (!values) return;
+    Array.from(form.elements).forEach(function (field) {
+      if (!field.name) return;
+      if (field.type === 'checkbox') field.checked = Boolean(values[field.name]);
+      else field.value = values[field.name] == null ? '' : values[field.name];
+    });
+  }
+
+  function saveChecklistForm(form) {
+    var values = {};
+    Array.from(form.elements).forEach(function (field) {
+      if (!field.name) return;
+      values[field.name] = field.type === 'checkbox' ? field.checked : field.value;
+    });
+    state.checklist[form.dataset.checklist] = values;
+    saveState('Decision state saved.');
+  }
+
+  function wireToolbar() {
+    document.getElementById('reset-button').addEventListener('click', function () {
+      if (!window.confirm('Reset expanded branches, node positions, and decision entries?')) return;
+      window.localStorage.removeItem(storageKey);
+      window.location.reload();
+    });
+    document.getElementById('export-button').addEventListener('click', exportMarkdown);
+    document.getElementById('print-button').addEventListener('click', function () { window.print(); });
+  }
+
+  function exportMarkdown() {
+    var lines = ['# ' + data.meta.title, '', data.meta.subtitle || '', '', '## Map', ''];
+    appendOutline(rootId, 0, lines, new Set());
+    if (checklistItems().length) {
+      lines.push('', '## Decisions', '');
+      checklistItems().forEach(function (item) {
+        var value = state.checklist[item.id] || {};
+        lines.push('### ' + item.question, '');
+        lines.push('- Owner: ' + (value.owner || 'Unassigned'));
+        lines.push('- Due: ' + (value.due || 'Unscheduled'));
+        lines.push('- Option: ' + (value.option || item.options[0]));
+        lines.push('- Amount / budget: ' + (value.amount || 'Not entered'));
+        lines.push('- Completed: ' + (value.done ? 'Yes' : 'No'));
+        lines.push('- Notes: ' + (value.notes || ''));
+        lines.push('');
+      });
+    }
+    var blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var link = document.createElement('a');
+    link.href = url;
+    link.download = (slug(data.meta.title) || 'mindmap') + '.md';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(function () { URL.revokeObjectURL(url); }, 0);
+    announce('Markdown export created.');
+  }
+
+  function appendOutline(id, depth, lines, path) {
+    if (path.has(id)) return;
+    var nextPath = new Set(path);
+    nextPath.add(id);
+    var node = nodesById.get(id);
+    lines.push(new Array(depth * 2 + 1).join(' ') + '- ' + node.label + (node.note ? ' — ' + node.note : ''));
+    children.get(id).forEach(function (childId) { appendOutline(childId, depth + 1, lines, nextPath); });
+  }
+
+  function preparePrint() {
+    beforePrintExpanded = state.expanded.slice();
+    state.expanded = data.nodes.filter(function (node) { return children.get(node.id).length; }).map(function (node) { return node.id; });
+    restoreVisibility();
+    updateEdges(false);
+    buildPrintSummary();
+  }
+
+  function restoreAfterPrint() {
+    if (!beforePrintExpanded) return;
+    state.expanded = beforePrintExpanded;
+    beforePrintExpanded = null;
+    restoreVisibility();
+    updateEdges(false);
+  }
+
+  function buildPrintSummary() {
+    var summary = document.getElementById('print-summary');
+    while (summary.firstChild) summary.removeChild(summary.firstChild);
+    var title = document.createElement('h2');
+    title.textContent = data.meta.title + ' — summary';
+    summary.appendChild(title);
+    var pre = document.createElement('pre');
+    var lines = [];
+    appendOutline(rootId, 0, lines, new Set());
+    pre.textContent = lines.join('\n');
+    summary.appendChild(pre);
+  }
+
+  function renderLegend() {
+    var tones = new Set(data.nodes.map(function (node) { return node.tone || 'ink'; }));
+    var labels = { ink: 'Other node', red: 'Red emphasis', blue: 'Blue emphasis', conditional: 'Conditional path' };
+    var legend = document.getElementById('legend');
+    ['red', 'blue', 'conditional', 'ink'].forEach(function (tone) {
+      if (!tones.has(tone)) return;
+      var item = document.createElement('span');
+      var ring = document.createElement('i');
+      ring.className = 'legend-ring ' + tone;
+      item.append(ring, document.createTextNode(labels[tone]));
+      legend.appendChild(item);
+    });
+  }
+
+  function handleResize() {
+    var next = bucketForWidth(window.innerWidth);
+    if (next !== layoutBucket) {
+      layoutBucket = next;
+      applyPositions();
+    }
+    updateEdges(false);
+  }
+
+  function checklistItems() {
+    return modules.checklist && modules.checklist.enabled && Array.isArray(modules.checklist.items) ? modules.checklist.items : [];
+  }
+
+  function normalizePositions(value) {
+    var normalized = { desktop: {}, mobile: {} };
+    if (!value || typeof value !== 'object') return normalized;
+    ['desktop', 'mobile'].forEach(function (bucket) {
+      var source = value[bucket];
+      if (!source || typeof source !== 'object') return;
+      Object.keys(source).forEach(function (id) {
+        var point = source[id];
+        if (!nodesById.has(id) || !point || typeof point !== 'object') return;
+        if (Number.isFinite(point.x) && Number.isFinite(point.y)) normalized[bucket][id] = { x: clamp(point.x, 0, 100), y: clamp(point.y, 0, 100) };
+      });
+    });
+    return normalized;
+  }
+
+  function normalizeChecklistState(value, fallback) {
+    var result = {};
+    Object.keys(fallback).forEach(function (id) {
+      var source = value && typeof value[id] === 'object' ? value[id] : {};
+      result[id] = {
+        owner: typeof source.owner === 'string' ? source.owner : '',
+        due: typeof source.due === 'string' ? source.due : '',
+        option: typeof source.option === 'string' ? source.option : fallback[id].option,
+        amount: typeof source.amount === 'string' ? source.amount : '',
+        notes: typeof source.notes === 'string' ? source.notes : '',
+        done: Boolean(source.done)
+      };
+    });
+    return result;
+  }
+
+  function assertRuntimeData(value) {
+    if (!value || value.version !== 1 || !value.meta || !value.meta.title || !Array.isArray(value.nodes) || !value.nodes.length || !Array.isArray(value.edges)) {
+      throw new Error('The embedded mindmap data is missing or invalid.');
+    }
+  }
+
+  function renderFatalError(error) {
+    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    var main = document.createElement('main');
+    main.className = 'noscript-message';
+    var title = document.createElement('h1');
+    title.textContent = 'Mindmap could not load';
+    var message = document.createElement('p');
+    message.textContent = error && error.message ? error.message : 'Unknown data error.';
+    main.append(title, message);
+    document.body.appendChild(main);
+  }
+
+  function announce(message) {
+    liveStatus.textContent = '';
+    window.setTimeout(function () { liveStatus.textContent = message; }, 10);
+  }
+
+  function bucketForWidth(width) { return width <= 900 ? 'mobile' : 'desktop'; }
+  function clamp(value, minimum, maximum) { return Math.min(maximum, Math.max(minimum, value)); }
+  function slug(value) { return String(value || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
+}());
+
+
+</script>
+</body>
+</html>

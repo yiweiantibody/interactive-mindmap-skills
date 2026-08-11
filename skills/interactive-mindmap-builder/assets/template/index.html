@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Interactive expandable mindmap">
+  <title>__MINDMAP_TITLE__</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="page-header">
+    <div>
+      <p id="eyebrow" class="eyebrow">INTERACTIVE MINDMAP</p>
+      <h1 id="page-title">__MINDMAP_TITLE__</h1>
+      <p id="page-subtitle"></p>
+    </div>
+    <div class="toolbar" aria-label="Mindmap tools">
+      <button id="export-button" type="button" hidden>Export Markdown</button>
+      <button id="print-button" type="button" hidden>Print / PDF</button>
+      <button id="reset-button" class="danger-button" type="button">Reset view</button>
+    </div>
+  </header>
+
+  <main id="workspace" class="workspace">
+    <section class="map-panel" aria-labelledby="map-title">
+      <div class="section-heading"><span>01</span><h2 id="map-title">Map</h2></div>
+      <div id="map-stage" class="map-stage" aria-label="Expandable and draggable mindmap">
+        <svg id="edge-layer" class="edge-layer" aria-hidden="true"></svg>
+        <div id="node-layer"></div>
+      </div>
+      <div id="legend" class="legend" aria-label="Map legend"></div>
+    </section>
+
+    <section id="inspector" class="inspector" aria-labelledby="inspector-title" hidden>
+      <div class="section-heading"><span>02</span><h2 id="inspector-title">Details</h2></div>
+      <div id="empty-detail" class="empty-detail">
+        <p class="empty-kicker">SELECT A NODE</p>
+        <h3>Choose a branch</h3>
+        <p>Details, loops, and decision items appear here when enabled.</p>
+      </div>
+      <article id="detail-panel" class="detail-panel" tabindex="-1" hidden>
+        <p id="detail-kicker" class="eyebrow">NODE DETAIL</p>
+        <h3 id="detail-title"></h3>
+        <p id="detail-body"></p>
+      </article>
+      <section id="loop-panel" class="loop-panel" hidden>
+        <h3 id="loop-title"></h3>
+        <div id="loop-ring" class="loop-ring" aria-label="Process loop">
+          <svg class="ring-arrows" viewBox="0 0 400 400" aria-hidden="true">
+            <circle cx="200" cy="200" r="154"></circle>
+            <path class="return-arrow" d="M171 69 C111 110 112 198 167 234 C222 270 291 226 285 165 C282 133 262 108 237 92"></path>
+          </svg>
+          <div id="loop-stage-buttons"></div>
+          <article id="loop-stage-detail" class="loop-stage-detail" tabindex="-1"></article>
+        </div>
+      </section>
+      <section id="checklist-panel" class="checklist-panel" hidden>
+        <h3>Decision checklist</h3>
+        <div id="checklist-items"></div>
+      </section>
+    </section>
+  </main>
+
+  <section id="print-summary" class="print-summary" aria-label="Printable map summary"></section>
+  <p id="live-status" class="sr-only" aria-live="polite"></p>
+  <noscript><section class="noscript-message"><h2>JavaScript is required</h2><p>This interactive map needs JavaScript to reveal and move its nodes.</p></section></noscript>
+  <script id="mindmap-data" type="application/json">__MINDMAP_DATA__</script>
+  <script src="./app.js"></script>
+</body>
+</html>

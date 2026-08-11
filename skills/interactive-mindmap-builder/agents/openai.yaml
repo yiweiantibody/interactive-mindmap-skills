@@ -1,0 +1,4 @@
+interface:
+  display_name: "Interactive Mindmap Builder"
+  short_description: "Build draggable, expandable HTML mindmaps"
+  default_prompt: "Use $interactive-mindmap-builder to turn this outline into a draggable, expandable HTML mindmap."
